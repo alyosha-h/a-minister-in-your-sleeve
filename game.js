@@ -26,7 +26,7 @@ export function dateKey(now=Date.now()) {
   const d=new Date(now-ROLLOVER_HOURS*3600000);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 }
 export function periodOf(now=Date.now()) {
-  const h=new Date(now).getHours();return h>=5&&h<11?'morning':h>=11&&h<17?'afternoon':h>=17&&h<22?'evening':'night';
+  const h=new Date(now).getHours();return h>=ROLLOVER_HOURS&&h<11?'morning':h>=11&&h<17?'afternoon':h>=17&&h<22?'evening':'night';
 }
 // the same weather for everyone on a given date: roughly one rainy day in five
 export function weatherOf(key) {
@@ -70,6 +70,10 @@ export function moodOf(s,now=Date.now()) {
 export function styleOf(s) {
   const best=Math.max(...STYLES.map(k=>s.affinity[k]));return best>0&&s.affinity[s.preference]!==best?STYLES.find(k=>s.affinity[k]===best):s.preference;
 }
+// like styleOf, but honours his promise not to tease if you asked him not to
+export function voiceOf(s) {
+  const style=styleOf(s);return style==='teasing'&&s.memories.you.about.teasing==='no'?'gentle':style;
+}
 function nudge(s,style,n=1){if(STYLES.includes(style))s.affinity[style]+=n;}
 // care counts once per kind per day, so endless headpats don't drown out what you say
 function careNudge(s,action){if(s.nudged.includes(action))return;s.nudged.push(action);nudge(s,CARE_STYLE[action]);}
@@ -80,7 +84,7 @@ export function momentDue(s,now=Date.now()) {
 export function shareMoment(input,id,optionIndex,now=Date.now()){
   const m=MOMENTS.find(x=>x.id===id),option=m?.options[optionIndex];
   if(!m||!option||momentDue(input,now)?.id!==id)throw new Error('That moment isn’t ready yet.');
-  const s=elapsedCare(input,now);s.moments.seen.push(id);s.moments.key=dateKey(now);nudge(s,option.style,2);mend(s,1);
+  const s=elapsedCare(input,now);s.moments.seen.push(id);s.moments.key=dateKey(now);nudge(s,option.style,2);mend(s,1);s.bond+=6;s.copper+=4;
   return result(s,{reward:6,copper:4},{reward:0,copper:0,requestCompleted:false});
 }
 // once a day he asks how yours went; on a later visit (a new day, or a new part of this one) he follows up
@@ -213,7 +217,7 @@ export function buyTreat(input,id){
   const t=TREATS.find(x=>x.id===id);if(!t)throw new Error('the kitchen doesn’t make that.');if(input.copper<t.price)throw new Error('a little more copper, and it’s yours.');
   const s=structuredClone(input);s.copper-=t.price;s.pantry[id]=(s.pantry[id]||0)+1;return s;
 }
-// portrait cards: painted ones only join the pool once you've shared that evening
+// portrait cards: evening-specific ones only join the pool once you've shared that evening
 export function cardPool(s){return CARDS.filter(c=>!c.chapter||chapterRecord(s,c.chapter).complete);}
 export function seeCard(input,id){if(!input.cardsNew?.includes(id))return input;const s=structuredClone(input);s.cardsNew=s.cardsNew.filter(x=>x!==id);return s;}
 export function openPack(input,rng=Math.random){
@@ -237,13 +241,14 @@ export function ritualDue(s,now=Date.now()) {
   const period=periodOf(now);return s.rituals.key===dateKey(now)&&s.rituals.done.includes(period)?null:period;
 }
 function settle(s){for(const k of Object.keys(s.needs))s.needs[k]=clamp(s.needs[k]);}
+export function requestCopper(s){return s.placed.includes('seal')?18:12;}
 function finishRequest(s,action){
   if(s.request.done||!requestDefinition(s).actions.includes(action))return {reward:0,copper:0,requestCompleted:false};
-  const sealed=s.placed.includes('seal')?6:0;s.request.done=true;s.memories.requestsDone++;s.bond+=15;s.copper+=12+sealed;mend(s,2);return {reward:15,copper:12+sealed,requestCompleted:true};
+  const copper=requestCopper(s);s.request.done=true;s.memories.requestsDone++;s.bond+=15;s.copper+=copper;mend(s,2);return {reward:15,copper,requestCompleted:true};
 }
 function result(s,base,request,tuned={reward:0,copper:0},rite={reward:0,copper:0,ritual:null}){
   const bloom=flourish(s);refreshUnlocks(s);
-  return {state:s,reward:base.reward+request.reward+tuned.reward+bloom.reward+rite.reward,copper:base.copper+request.copper+tuned.copper+bloom.copper+rite.copper,requestCompleted:request.requestCompleted,attuned:Boolean(tuned.attuned),flourished:bloom.flourished,stuffed:Boolean(tuned.stuffed),treat:tuned.treat||null,ritual:rite.ritual,mend:s.talisman.mend};
+  return {state:s,reward:base.reward+request.reward+tuned.reward+bloom.reward+rite.reward,copper:base.copper+request.copper+tuned.copper+bloom.copper+rite.copper,requestCompleted:request.requestCompleted,requestCopper:request.copper,attuned:Boolean(tuned.attuned),flourished:bloom.flourished,stuffed:Boolean(tuned.stuffed),treat:tuned.treat||null,ritual:rite.ritual,mend:s.talisman.mend};
 }
 export function care(input,action,now=Date.now(),item=null){
   const s=elapsedCare(input,now);if(!['feed','tea','pet','rest','tidy','pickup'].includes(action))throw new Error('Unknown care action.');
@@ -303,7 +308,7 @@ function nextDay(s){
 }
 // a new real day turns the page on its own; gap is how many calendar days passed
 export function rollDay(input,now=Date.now()){
-  const key=dateKey(now);if(input.dayKey===key)return {state:input,rolled:false,gap:0};
+  const key=dateKey(now);if(key<=input.dayKey)return {state:input,rolled:false,gap:0};
   const s=structuredClone(input),gap=Math.max(1,daysBetween(s.dayKey,key));s.dayKey=key;
   // an untouched day stays open, so 'day n' counts days spent together, not days away
   if(!s.claimed.length&&!s.talked&&!s.request.done){s.attuned=0;s.flourished=false;return {state:s,rolled:false,gap};}
