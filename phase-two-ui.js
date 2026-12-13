@@ -2,7 +2,7 @@ import { CHAPTERS, ITEMS, RIBBONS, LETTERS, POSTSCRIPTS, TREATS } from './catalo
 import { gameTier, memorialPuzzle, clerkRank, LEAVES, STEEPS, TEA_WISHES, SEARCH_SPOTS, searchSpots } from './minigames.js';
 import { MOMENTS } from './moments.js';
 import { DATES } from './dates.js';
-import { chapterRecord, requestDefinition, relationshipLabel, finishGame, tooTiredToPlay, styleOf, STYLES, momentDue, shareMoment, dateKey, currentTeaWish, orchidThirsty, waterOrchid, buyTreat, MEND_GOAL, searchPage, openPack, cardPool, seeCard, purchase, equipOutfit, placeFurnishing, rememberPlayer } from './game.js';
+import { chapterRecord, requestDefinition, requestCopper, relationshipLabel, finishGame, tooTiredToPlay, styleOf, voiceOf, STYLES, momentDue, shareMoment, dateKey, currentTeaWish, orchidThirsty, waterOrchid, buyTreat, MEND_GOAL, searchPage, openPack, cardPool, seeCard, purchase, equipOutfit, placeFurnishing, rememberPlayer } from './game.js';
 import { spriteFrameStyle } from './sprites.js';
 import { CARDS, RARITIES, TIER_ORDER, PACK_PRICE, DUPLICATE_REFUND } from './cards.js';
 
@@ -21,10 +21,8 @@ export function createPhaseTwoUI(ctx){
   function followOutfit(){const id=ctx.state().outfit;if(id!==shownOutfit){shownOutfit=id;outfitIndex=Math.max(0,outfits.findIndex(i=>i.id===id));}}
   followOutfit();
 
-  // portrait cards: the art is either a sprite pose or a painted portrait of its own
-  const kebab=k=>k.replace(/[A-Z]/g,m=>'-'+m.toLowerCase());
+  // portrait cards: every card has its own painted portrait
   function cardArt(card){
-    if(card.sprite){const st=spriteFrameStyle(card.sprite.frame,card.sprite.outfit);return '<span class="lc-pose"><span class="lc-sprite" style="'+esc(Object.entries(st).map(([k,v])=>kebab(k)+':'+v).join(';'))+'"></span></span>';}
     return '<span class="lc-paint" style="background-image:url(\'./assets/'+card.art+'\')"></span>';
   }
   function cardFace(card,count=1){
@@ -114,7 +112,7 @@ export function createPhaseTwoUI(ctx){
     }
     const pool=cardPool(s),have=CARDS.filter(c=>s.cards[c.id]).length,afford=s.copper>=PACK_PRICE,fresh=new Set(s.cardsNew||[]);
     const tally=t=>{const all=CARDS.filter(c=>c.rarity===t);return {have:all.filter(c=>s.cards[c.id]).length,all:all.length};};
-    const shelf='<div class="pack-shelf"><div class="shelf-pack" aria-hidden="true"><span class="shelf-wrapper"><span class="pack-emblem">'+icon('lantern')+'</span></span></div><div class="shelf-copy"><span class="eyebrow">portrait cards</span><h2>a fresh pack</h2><p>three cards, sealed. he insists he hasn’t peeked.</p><details class="odds"><summary>what’s inside</summary><ul>'+[...TIERS].reverse().map(t=>'<li><span class="tier-chip tier-'+t+'"><i></i>'+esc(RARITIES[t].name)+'</span><span>'+pct(chance(t))+' a card</span></li>').join('')+'</ul><p>painted cards join after each lantern evening. spares sell back for '+DUPLICATE_REFUND+' copper.</p></details></div><button id="buyPack" class="primary-button shelf-buy" '+(afford?'':'disabled')+'>'+icon('coins')+'<strong>'+PACK_PRICE+'</strong><small>'+(afford?'open one':(PACK_PRICE-s.copper)+' short')+'</small></button></div>';
+    const shelf='<div class="pack-shelf"><div class="shelf-pack" aria-hidden="true"><span class="shelf-wrapper"><span class="pack-emblem">'+icon('lantern')+'</span></span></div><div class="shelf-copy"><span class="eyebrow">portrait cards</span><h2>a fresh pack</h2><p>three cards, sealed. he insists he hasn’t peeked.</p><details class="odds"><summary>what’s inside</summary><ul>'+[...TIERS].reverse().map(t=>'<li><span class="tier-chip tier-'+t+'"><i></i>'+esc(RARITIES[t].name)+'</span><span>'+pct(chance(t))+' a card</span></li>').join('')+'</ul><p>closer portraits join after each lantern evening. spares sell back for '+DUPLICATE_REFUND+' copper.</p></details></div><button id="buyPack" class="primary-button shelf-buy" '+(afford?'':'disabled')+'>'+icon('coins')+'<strong>'+PACK_PRICE+'</strong><small>'+(afford?'open one':(PACK_PRICE-s.copper)+' short')+'</small></button></div>';
     const progress='<div class="collection-progress"><div><strong>'+have+'</strong><span> of '+CARDS.length+' collected</span>'+(fresh.size?'<span class="new-count">'+fresh.size+' new</span>':'')+'</div><span class="need-track"><span style="width:'+(have/CARDS.length*100)+'%"></span></span></div>';
     const filters='<div class="tier-filters" role="group" aria-label="show cards">'+['all',...TIERS].map(f=>{const c=f==='all'?{have,all:CARDS.length}:tally(f);return '<button data-filter="'+f+'" aria-pressed="'+(cardFilter===f)+'" class="filter-chip tier-'+f+'">'+(f==='all'?'':'<i></i>')+esc(f==='all'?'all':RARITIES[f].name)+'<small>'+c.have+'/'+c.all+'</small></button>';}).join('')+'</div>';
     const slot=c=>s.cards[c.id]?'<button class="album-slot" data-card="'+c.id+'" aria-label="'+esc(c.name)+(fresh.has(c.id)?', new':'')+'">'+tilted(cardFace(c,s.cards[c.id]))+(fresh.has(c.id)?'<span class="slot-new">new</span>':'')+'</button>':'<span class="album-slot is-empty lc-'+c.rarity+'"><span>'+(pool.includes(c)?'?':icon('lantern'))+'</span><small>'+esc(lockedHint(s,c))+'</small></span>';
@@ -133,7 +131,7 @@ export function createPhaseTwoUI(ctx){
   }
 
   function renderRoom(){
-    followOutfit();const s=ctx.state();$('copperValue').textContent=s.copper;if(roomView!=='cards')delete $('roomContent').dataset.view;
+    followOutfit();const s=ctx.state();if(cardFocus&&!s.cards[cardFocus])cardFocus=null;$('copperValue').textContent=s.copper;if(roomView!=='cards')delete $('roomContent').dataset.view;
     // a pack or a held card takes the whole panel, so the art can be as big as the screen allows
     $('roomPanel').classList.toggle('cards-immersive',roomView==='cards'&&Boolean(pack||cardFocus));
     $('roomPanel').classList.toggle('cards-focus',roomView==='cards'&&!pack&&Boolean(cardFocus));
@@ -152,7 +150,7 @@ export function createPhaseTwoUI(ctx){
     }else if(roomView==='cards'){
       renderCards(s);
     }else if(roomView==='pantry'){
-      $('roomContent').innerHTML='<div class="furnishing-grid">'+TREATS.map(t=>'<article class="furnishing-card"><span class="prop-icon">'+icon(t.tray==='tea'?'tea':'bun')+'</span><h2>'+esc(t.name)+'</h2><p class="effect-note">'+esc(t.description)+'</p><button data-treat="'+t.id+'">'+t.price+' copper · buy'+(s.pantry[t.id]?' · '+s.pantry[t.id]+' kept':'')+'</button></article>').join('')+'</div><p class="shop-note">treats appear in the feed and tea trays. each is a big comfort, and a little extra bond.</p>';
+      $('roomContent').innerHTML='<div class="furnishing-grid pantry-grid">'+TREATS.map(t=>'<article class="furnishing-card"><span class="prop-icon">'+icon(t.tray==='tea'?'tea':'bun')+'</span><h2>'+esc(t.name)+'</h2><p class="effect-note">'+esc(t.description)+'</p><button data-treat="'+t.id+'">'+t.price+' copper · buy'+(s.pantry[t.id]?' · '+s.pantry[t.id]+' kept':'')+'</button></article>').join('')+'</div><p class="shop-note">treats appear in the feed and tea trays. each is a big comfort, and a little extra bond.</p>';
       document.querySelectorAll('[data-treat]').forEach(b=>b.onclick=()=>{try{const next=buyTreat(ctx.state(),b.dataset.treat);ctx.commit({state:next});ctx.toast(TREATS.find(t=>t.id===b.dataset.treat).name+' · into the pantry');renderRoom();}catch(e){ctx.toast(e.message);}});
     }else{
       $('roomContent').innerHTML='<div class="furnishing-grid">'+ITEMS.filter(i=>i.kind==='furnishing').map(item=>{const owned=s.owned.includes(item.id),placed=s.placed.includes(item.id);return '<article class="furnishing-card '+(placed?'is-placed':'')+'"><span class="prop-icon prop-'+item.id+'"><img src="./assets/prop-'+item.id+'.webp" alt=""></span><h2>'+esc(item.name)+'</h2><p class="effect-note">'+esc(item.effect)+'</p><button data-furnishing="'+item.id+'">'+(owned?placed?'put away':'place in courtyard':item.price+' copper · buy')+'</button></article>';}).join('')+'</div><p class="shop-note">tap a placed object in the courtyard to hear what he thinks.</p>';
@@ -165,7 +163,7 @@ export function createPhaseTwoUI(ctx){
     const s=ctx.state();document.querySelectorAll('[data-journal-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.journalView===journalView)));
     if(journalView==='today'){
       const req=requestDefinition(s),last=[...CHAPTERS].reverse().find(c=>chapterRecord(s,c.id).complete);
-      $('journalContent').innerHTML='<article class="request-card"><div class="request-label">'+icon(s.request.done?'heart':'journal')+'<span>'+(s.request.done?'a small kindness, remembered':'his request · day '+s.day)+'</span></div><h2>'+esc(req.title)+'</h2><blockquote>'+esc(req.quote)+'</blockquote><p>'+esc(req.description)+'</p><button id="requestAction" class="primary-button" '+(s.request.done?'disabled':'')+'>'+(s.request.done?'completed · +15 bond, +12 copper':esc(req.cta))+'</button></article><article class="letter-preview"><span class="eyebrow">'+(last?'a letter he left for you':'an unfinished note')+'</span><h3>'+(last?esc(last.letter):'a little place to begin')+'</h3><p>'+(last?'folded neatly beside your cup.':'“for the household: twenty copper, a reasonably comfortable cushion, and the hope of good company.”')+'</p>'+(last?'<button id="readLetter" class="text-button">unfold the letter '+icon('arrow')+'</button>':'<p class="journal-note">care, requests, and games earn more copper.</p>')+'</article>';
+      $('journalContent').innerHTML='<article class="request-card"><div class="request-label">'+icon(s.request.done?'heart':'journal')+'<span>'+(s.request.done?'a small kindness, remembered':'his request · day '+s.day)+'</span></div><h2>'+esc(req.title)+'</h2><blockquote>'+esc(req.quote)+'</blockquote><p>'+esc(req.description)+'</p><button id="requestAction" class="primary-button" '+(s.request.done?'disabled':'')+'>'+(s.request.done?'completed · +15 bond, +'+requestCopper(s)+' copper':esc(req.cta))+'</button></article><article class="letter-preview"><span class="eyebrow">'+(last?'a letter he left for you':'an unfinished note')+'</span><h3>'+(last?esc(last.letter):'a little place to begin')+'</h3><p>'+(last?'folded neatly beside your cup.':'“for the household: twenty copper, a reasonably comfortable cushion, and the hope of good company.”')+'</p>'+(last?'<button id="readLetter" class="text-button">unfold the letter '+icon('arrow')+'</button>':'<p class="journal-note">care, requests, and games earn more copper.</p>')+'</article>';
       $('requestAction').onclick=runRequest;
       if(last)$('readLetter').onclick=()=>openLetter(last.id);
     }else if(journalView==='keepsakes'){
@@ -298,7 +296,7 @@ export function createPhaseTwoUI(ctx){
       document.querySelectorAll('[data-reply]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.reply);let r;try{r=shareMoment(ctx.state(),m.id,i);}catch(e){ctx.toast(e.message);return;}ctx.commit(r);ctx.ping('tea');activity.reply=i;activity.result=r;renderActivity();});
       if($('resultDone'))$('resultDone').onclick=()=>$('activityDialog').close();
     }else if(activity.view==='letter'){
-      const c=CHAPTERS.find(x=>x.id===activity.id);$('activityTitle').textContent=c.letter;root.innerHTML='<p class="letter-prose">'+esc(LETTERS[c.id]+'\n\n'+POSTSCRIPTS[c.id][styleOf(ctx.state())])+'</p><p class="dialog-footnote">kept in your journal · '+esc(c.title)+'</p>';
+      const c=CHAPTERS.find(x=>x.id===activity.id);$('activityTitle').textContent=c.letter;root.innerHTML='<p class="letter-prose">'+esc(LETTERS[c.id]+'\n\n'+POSTSCRIPTS[c.id][voiceOf(ctx.state())])+'</p><p class="dialog-footnote">kept in your journal · '+esc(c.title)+'</p>';
     }
   }
 
@@ -315,6 +313,7 @@ export function createPhaseTwoUI(ctx){
   return {
     render(){renderDecor();if(ctx.page()==='room')renderRoom();if(ctx.page()==='journal')renderJournal();},
     onPage(page){if(page==='room')renderRoom();if(page==='journal')renderJournal();},
+    resetCards(){pack=null;cardFocus=null;},
     openActivity,openJournal,runRequest,renderAlbum,
     openMoment:openMomentSheet,
     openDates(){activity={view:'dates'};renderActivity();ctx.showSheet('activityDialog');}

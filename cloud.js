@@ -92,7 +92,7 @@ export function createCloudSync({ getState, adopt, canAdopt, onStatus, askConfli
       if (meta.at !== undefined && dirty() && !looksFresh(local)) {
         const choice = await askConflict(summary(local), summary(remote.state), remote.savedAt);
         if (!choice) { ready = false; onStatus('waiting'); return; } // dismissed: ask again next time
-        if (choice === 'local') { await push(); return; }
+        if (choice === 'local') { meta.at = Math.max(Date.now(), remote.savedAt + 1); writeMeta(); await push(); return; }
       }
       if (!canAdopt()) { deferred = true; return; }
       take(remote);
@@ -108,13 +108,14 @@ export function createCloudSync({ getState, adopt, canAdopt, onStatus, askConfli
   }
 
   async function push() {
-    if (!ready) return;
+    if (!ready) return false;
     clearTimeout(timer);
-    if (writing) { again = true; return; }
+    if (writing) { again = true; return true; }
     writing = true; onStatus('syncing');
     if (!meta.at) { meta.at = Date.now(); writeMeta(); }
     const code = meta.code, s = getState(), savedAt = meta.at;
     const body = JSON.stringify({ app: APP, schema: s.schema, savedAt, device: meta.device, day: s.day, bond: s.bond, state: s });
+    let ok = false;
     try {
       const res = await fetch(ENDPOINT + encodeURIComponent(code), {
         method: 'PUT', headers: { 'content-type': 'application/json' }, body,
@@ -123,9 +124,11 @@ export function createCloudSync({ getState, adopt, canAdopt, onStatus, askConfli
       if (!res.ok) throw new Error('worker ' + res.status);
       if (code === meta.code) { meta.syncedAt = savedAt; writeMeta(); } // a change made meanwhile stays dirty
       onStatus(dirty() ? 'syncing' : 'synced');
+      ok = true;
     } catch { onStatus('offline'); }
     writing = false;
     if (again || dirty()) { again = false; if (dirty()) schedule(); }
+    return ok;
   }
 
   function schedule() { clearTimeout(timer); timer = setTimeout(() => { if (dirty()) push(); }, 2500); }
@@ -151,10 +154,15 @@ export function createCloudSync({ getState, adopt, canAdopt, onStatus, askConfli
       if (code === meta.code) return 'same';
       const remote = await fetchSave(code);
       if (remote && !confirmReplace(summary(remote.state))) return 'kept';
+      const prev = { code: meta.code, syncedAt: meta.syncedAt, ready };
       clearTimeout(timer);
-      meta.code = code; ready = true; writeMeta();
-      if (remote) { take(remote); return 'adopted'; }
-      meta.syncedAt = undefined; writeMeta(); await push();
+      meta.code = code; ready = true;
+      if (remote) { writeMeta(); take(remote); return 'adopted'; }
+      meta.syncedAt = undefined; writeMeta();
+      if (!await push()) {
+        meta.code = prev.code; meta.syncedAt = prev.syncedAt; ready = prev.ready; writeMeta();
+        throw new Error('push failed');
+      }
       return 'claimed';
     }
   };

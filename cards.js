@@ -1,10 +1,10 @@
 // collectible portrait cards, sold by the pack in the room. lin yan is aware they exist,
 // claims to disapprove, and has opinions about every single one.
-// sprite cards are always in the pool; painted portraits (assets/cards) join once you've shared that evening,
+// ordinary day portraits are always in the pool; closer evening tiers (assets/cards) join once you've shared that evening,
 // so a pack never spoils an encounter you haven't had yet.
 export const PACK_PRICE = 18, PACK_SIZE = 3, DUPLICATE_REFUND = 3;
 export const RARITIES = {
-  common:{name:'sketch',odds:1},
+  common:{name:'ordinary day',odds:1},
   // a card is the first tier its roll falls under, so per card: ~2% behind the screen, ~4% after dark, ~7% lanternlit, ~22% close study
   rare:{name:'close study',odds:.35},
   lanternlit:{name:'lanternlit',odds:.13},
@@ -14,20 +14,15 @@ export const RARITIES = {
 export const TIER_ORDER = ['screen','afterdark','lanternlit','rare'];
 
 export const CARDS = [
-  // sketches: the small minister, from the household's private stock
-  {id:'headpat',rarity:'common',name:'headpat, received',sprite:{frame:6,outfit:'official'},line:'“that was within regulations. barely. you may repeat it, for the record.”'},
-  {id:'smirk',rarity:'common',name:'the smirk',sprite:{frame:9,outfit:'official'},line:'“i was not posing. this is simply what my face does when i am right.”'},
-  {id:'fluster',rarity:'common',name:'caught looking',sprite:{frame:7,outfit:'official'},line:'“the hat slipped. my composure did not. please disregard the colour of my ears.”'},
-  {id:'complaint',rarity:'common',name:'an official complaint',sprite:{frame:13,outfit:'official'},line:'“i object to this card. i object to it being so popular.”'},
-  {id:'mouthful',rarity:'common',name:'mouth full, dignity intact',sprite:{frame:3,outfit:'official'},line:'“a minister may be painted eating. he may not be painted enjoying it this much.”'},
-  {id:'nap',rarity:'common',name:'do not disturb',sprite:{frame:11,outfit:'official'},line:'“who let the painter in while i was asleep. …was it you. it was you.”'},
-  {id:'hatless',rarity:'common',name:'no hat, no rules',sprite:{frame:0,outfit:'leisure'},line:'“hair down, collar loose. this card is not to leave the household.”'},
-  {id:'morningtea',rarity:'common',name:'morning tea, robe optional',sprite:{frame:5,outfit:'leisure'},line:'“the robe is on. it is merely on in a relaxed capacity.”'},
-  {id:'bedhead',rarity:'common',name:'bedhead',sprite:{frame:15,outfit:'leisure'},line:'“i have been informed this is the most traded card in the province. i am furious. i am also a little flattered.”'},
-  {id:'stuffed',rarity:'common',name:'thoroughly fed',sprite:{frame:16,outfit:'leisure'},line:'“you are not to show this one to the ministry. or to anyone you wish to impress.”'},
-  {id:'hello',rarity:'common',name:'good morning, you',sprite:{frame:14,outfit:'leisure'},line:'“i waved first. this is documented. you cannot pretend otherwise.”'},
-  {id:'packed',rarity:'common',name:'packed exceptionally lightly',sprite:{frame:9,outfit:'travel'},line:'“the satchel holds a brush, a cake, and room for one more thing. guess.”'},
-  {id:'roadflirt',rarity:'common',name:'points of interest',sprite:{frame:8,outfit:'travel'},line:'“and to my left, a very fine view. no — my left. you are looking at me again.”'},
+  // ordinary day: full-size everyday portraits, available from day one
+  {id:'ev-tea',rarity:'common',art:'cards/ev-tea.webp',name:'the first cup',line:'“you are awake. sit. i made this before i had to become a minister for the day.”'},
+  {id:'ev-cat',rarity:'common',art:'cards/ev-cat.webp',name:'the courtyard critic',line:'“he has reviewed three memorials and found them all lacking. he seems considerably warmer toward you.”'},
+  {id:'ev-brush',rarity:'common',art:'cards/ev-brush.webp',name:'caught writing',line:'“it is an inventory of rice. no, you may not read it. …perhaps the first two lines.”'},
+  {id:'ev-book',rarity:'common',art:'cards/ev-book.webp',name:'over the page',line:'“four pages on the garden. i was going to finish the chapter, and then you walked in.”'},
+  {id:'ev-dumpling',rarity:'common',art:'cards/ev-dumpling.webp',name:'a matter of policy',line:'“an administrative luncheon. sit down — there are far too many for one minister, and i planned it that way.”'},
+  {id:'ev-rain',rarity:'common',art:'cards/ev-rain.webp',name:'under the eaves',line:'“the rain has cancelled my afternoon appointments. i am devastated. come stand out of the draft.”'},
+  {id:'ev-road',rarity:'common',art:'cards/ev-road.webp',name:'the road to somewhere',line:'“packed exceptionally lightly: one brush, two cakes, and enough room for wherever you’d like to go.”'},
+  {id:'ev-hair',rarity:'common',art:'cards/ev-hair.webp',name:'before the hat goes on',line:'“you are early. or i am late. either way, the hat can wait another five minutes.”'},
   // close studies: quieter, closer portraits from around each evening
   {id:'collar',rarity:'rare',art:'cards/collar.webp',chapter:'tea',name:'the collar, slightly open',line:'“it is loose because the tea was hot. that is the only reason. stop looking at it. …you may look at it.”'},
   {id:'wetsilk',rarity:'rare',art:'cards/wetsilk.webp',chapter:'rain',name:'wet silk, regrettably',line:'“the umbrella was for you. the rain had other plans for my robe. i trust you are enjoying the garden.”'},
